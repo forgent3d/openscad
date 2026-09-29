@@ -97,6 +97,7 @@ private:
 
 protected:
   friend class RoofDiscretizer;
+  friend class FgjsonWriter;  // Forgent3D: io/export_fgjson.cc prints them as the .csg does
   double fn, fs, fa, fe;
 };
 std::ostream& operator<<(std::ostream& stream, const CurveDiscretizer& f);

@@ -105,3 +105,8 @@ tests/regression/export-pdf/simple-pdf.pdf
 scripts/run-clang-tidy-cached
 .clangd
 /builddir
+
+# Forgent3D builds (forgent3d/README.md)
+/build-native/
+/build-wasm-slim/
+/build-wasm-full/
