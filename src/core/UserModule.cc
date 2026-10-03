@@ -38,6 +38,7 @@
 #include "core/Assignment.h"
 #include "core/Context.h"
 #include "core/Expression.h"
+#include "core/FgjsonScope.h"
 #include "core/ModuleInstantiation.h"
 #include "core/ScopeContext.h"
 #include "core/node.h"
@@ -98,9 +99,12 @@ std::shared_ptr<AbstractNode> UserModule::instantiate(
   }
 
   StaticModuleNameStack name{inst->name()};  // push on static stack, pop at end of method!
+  Arguments arguments(inst->arguments, context);
+  // Forgent3D (core/FgjsonScope.h): the specials as the call sees them, before the module's own frame exists
+  const bool scoped = fgjson_scope_wanted(this->name);
+  const std::string specials = scoped ? fgjson_call_specials(arguments, context) : std::string();
   ContextHandle<UserModuleContext> module_context{Context::create<UserModuleContext>(
-    defining_context, this, inst->location(), Arguments(inst->arguments, context),
-    Children(inst->scope, context))};
+    defining_context, this, inst->location(), std::move(arguments), Children(inst->scope, context))};
 #if 0 && DEBUG
   PRINTDB("UserModuleContext for module %s(%s):\n", this->name % STR(this->parameters));
   PRINTDB("%s", module_context->dump());
@@ -108,8 +112,12 @@ std::shared_ptr<AbstractNode> UserModule::instantiate(
 
   std::shared_ptr<AbstractNode> ret;
   try {
-    ret = this->body->instantiateModules(
-      *module_context, std::make_shared<GroupNode>(inst, std::string("module ") + this->name));
+    // Forgent3D: the module context ran the body's top-level assignments already (ScopeContext::init)
+    std::shared_ptr<AbstractNode> group =
+      scoped ? std::shared_ptr<AbstractNode>(std::make_shared<ScopedGroupNode>(
+                 inst, std::string("module ") + this->name, fgjson_module_scope(*this, **module_context, specials)))
+             : std::make_shared<GroupNode>(inst, std::string("module ") + this->name);
+    ret = this->body->instantiateModules(*module_context, group);
   } catch (EvaluationException& e) {
     if (OpenSCAD::traceUsermoduleParameters) {
       print_trace(e, this, *module_context, this->parameters);
