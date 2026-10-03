@@ -115,7 +115,8 @@ std::shared_ptr<AbstractNode> UserModule::instantiate(
     // Forgent3D: the module context ran the body's top-level assignments already (ScopeContext::init)
     std::shared_ptr<AbstractNode> group =
       scoped ? std::shared_ptr<AbstractNode>(std::make_shared<ScopedGroupNode>(
-                 inst, std::string("module ") + this->name, fgjson_module_scope(*this, **module_context, specials)))
+                 inst, std::string("module ") + this->name,
+                 fgjson_module_scope(*this, **module_context, specials), this->location()))
              : std::make_shared<GroupNode>(inst, std::string("module ") + this->name);
     ret = this->body->instantiateModules(*module_context, group);
   } catch (EvaluationException& e) {
