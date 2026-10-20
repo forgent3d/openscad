@@ -25,6 +25,7 @@ license and **must be published with every deployed build**: push the branch bef
 | repeated commas accepted again — `[a,,b]`, `f(a,,b,)`, `module m(a,,b)` — read as OpenSCAD 2021.01 read them | `src/core/parser.y` (`commas`) | a tenth of the Thingiverse files that no longer parse; no file the stricter grammar accepts parses differently |
 | `WASM_BUILD_TYPE=forgent`: one ES module for browsers, workers and node (MEMFS everywhere), `-sSTACK_SIZE=${STACKSIZE}`, native Wasm exceptions and longjmp | `CMakeLists.txt` | emscripten's 64 KB default stack crashed recursion at depth ~150; JS-emulated exceptions cost ~10 KB of V8 stack per module level (recursion died at ~100) — now ~2600 function / ~600 module levels in V8's default stack |
 | `assign()`, `child()` and `polyhedron(triangles=)` kept, with their DEPRECATED messages — upstream removed them in 2026 (1a03c4fe6, f51ee40b9) | `src/core/control.cc`, `src/core/Builtins.cc`, `src/core/primitives.cc` | without them the subtree silently vanishes ("Ignoring unknown module") or the polyhedron loses its faces: ~4% of a Thingiverse sample; OpenSCAD 2021.01 runs them |
+| a vector swizzle (`v.zyx`, `v.w`) while `vector-swizzle` is off says so — "Experimental vector swizzle '.zyx' is not enabled", in the words OpenSCAD uses for an experimental builtin that is off; the value stays undef | `src/core/Expression.cc` (`MemberLookup::evaluate`) | upstream made swizzling experimental in 2026 (5495ab4a7, #6307) and returns undef without a word: files written for 2025 silently lose geometry. The platform keeps desktop's default (off) and tells the author why |
 | builds without CGAL and Manifold (the slim build) | `src/geometry/GeometryEvaluator.cc`, `src/geometry/Polygon2d.cc` | upstream's no-backend configuration had bit-rotted (and did again by 2026.10) |
 
 ## Builds
@@ -83,4 +84,7 @@ How the 2026-10-20 rebase (dc1998e4f → 7bbf60383, 685 upstream commits) was do
   longer experimental; `text(em=)`; `sphere(style="octa")`; vector swizzle (`v.zyx`) now behind
   `--enable=vector-swizzle` (undef without it); `object()` still behind `--enable=object-function`; a missing include
   says "Can't find include file" (was "Can't open"); polygon/polyhedron/linear_extrude input errors are WARNINGs;
-  3D `hull()` is Manifold's (its result carries the scheme's face colour); Manifold 3.5.3 triangulates differently.
+  3D `hull()` is Manifold's (its result carries the scheme's face colour); Manifold 3.5.3 triangulates differently;
+  **Manifold is the default render backend** (the platform's oracle passes `--backend=cgal` to stay the reference it
+  was); a fractional `$fn` rounds up (`ceil`, 2025 truncated); a plain number's Customizer export carries `step: 1`
+  whether or not one was written (4a0c31593).
