@@ -408,6 +408,12 @@ Value MemberLookup::evaluate(const std::shared_ptr<const Context>& context) cons
       if (this->member == "g") return v[1];
       if (this->member == "b") return v[2];
       if (this->member == "a") return v[3];
+    } else if (boost::regex_match(this->member, re_swizzle_validation) && this->member != "x" &&
+               this->member != "y" && this->member != "z") {
+      // Forgent3D: say why it is undef, as BuiltinContext does for an experimental builtin that is off
+      // (the consumer tells its user it is an experimental feature desktop OpenSCAD keeps off too)
+      LOG(message_group::Warning, loc, context->documentRoot(),
+          "Experimental vector swizzle '.%1$s' is not enabled", this->member);
     }
     if (this->member == "x") return v[0];
     if (this->member == "y") return v[1];
