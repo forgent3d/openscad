@@ -96,6 +96,8 @@ void Builtins::initialize()
   register_builtin_roof();
 #endif
   register_builtin_text();
+
+  instance().deprecations.emplace("assign", "a regular assignment");  // Forgent3D: assign() kept (core/control.cc)
 }
 
 std::string Builtins::isDeprecated(const std::string& name) const

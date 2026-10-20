@@ -619,8 +619,8 @@ static std::shared_ptr<AbstractNode> builtin_polyhedron(const ModuleInstantiatio
 {
   auto node = std::make_shared<PolyhedronNode>(inst);
 
-  Parameters parameters =
-    Parameters::parse(std::move(arguments), inst->location(), {"points", "faces", "convexity"});
+  Parameters parameters = Parameters::parse(std::move(arguments), inst->location(),
+                                            {"points", "faces", "convexity"}, {"triangles"});
 
   if (parameters["points"].type() != Value::Type::VECTOR) {
     LOG(message_group::Warning, inst->location(), parameters.documentRoot(),
@@ -642,7 +642,18 @@ static std::shared_ptr<AbstractNode> builtin_polyhedron(const ModuleInstantiatio
     }
   }
 
-  const Value *faces = &parameters["faces"];
+  const Value *faces = nullptr;
+  if (parameters["faces"].type() == Value::Type::UNDEFINED &&
+      parameters["triangles"].type() != Value::Type::UNDEFINED) {
+    // backwards compatible. Forgent3D: kept (removed upstream in f51ee40b9) — OpenSCAD 2021.01 reads it, and
+    // Thingiverse files still write it; without it the polyhedron has no faces.
+    LOG(
+      message_group::Deprecated, inst->location(), parameters.documentRoot(),
+      "polyhedron(triangles=[]) will be removed in future releases. Use polyhedron(faces=[]) instead.");
+    faces = &parameters["triangles"];
+  } else {
+    faces = &parameters["faces"];
+  }
   if (faces->type() != Value::Type::VECTOR) {
     LOG(message_group::Warning, inst->location(), parameters.documentRoot(),
         "Unable to convert faces = %1$s to a vector of vector of point indices",
