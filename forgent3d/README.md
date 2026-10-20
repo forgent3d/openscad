@@ -1,9 +1,9 @@
 # OpenSCAD, Forgent3D fork
 
-https://github.com/forgent3d/openscad, branch `forgent3d`: OpenSCAD, based on upstream `dc1998e4f` (2025-07-17 — the snapshot openscad-wasm 0.0.4
-shipped as 2025.07.18). Forgent3D runs OpenSCAD only to **evaluate** `.scad` files: OpenSCAD executes the language,
+https://github.com/forgent3d/openscad, branch `forgent3d`: OpenSCAD, based on upstream `7bbf60383` (2026-10-18, master after
+the 2026.10-TEST4 tag; rebased 2026-10-20 from `dc1998e4f`, 2025-07-17 — the snapshot openscad-wasm 0.0.4 shipped). Forgent3D runs OpenSCAD only to **evaluate** `.scad` files: OpenSCAD executes the language,
 and Forgent3D's own CAD kernel builds exact geometry from the evaluated node tree. The consumer is
-`packages/cloud/lib/scad-transpile/` in the forgent3d-platform repo; the artifacts land in
+`packages/scad-transpile/` in the forgent3d-platform repo; the artifacts land in
 `packages/openscad-wasm/dist/` there (`forgent3d/sync_dist.sh`). Why, and the road map: that repo's
 `docs/scad-endgame.md`.
 
@@ -24,15 +24,18 @@ license and **must be published with every deployed build**: push the branch bef
 | every message reaches a tap; `echo()` carries its location to it | `src/utils/printutils.{h,cc}` (`message_tap`, `message_origin`), `src/core/Expression.cc`, `src/core/control.cc` | the fgjson log; the console text is unchanged |
 | repeated commas accepted again — `[a,,b]`, `f(a,,b,)`, `module m(a,,b)` — read as OpenSCAD 2021.01 read them | `src/core/parser.y` (`commas`) | a tenth of the Thingiverse files that no longer parse; no file the stricter grammar accepts parses differently |
 | `WASM_BUILD_TYPE=forgent`: one ES module for browsers, workers and node (MEMFS everywhere), `-sSTACK_SIZE=${STACKSIZE}`, native Wasm exceptions and longjmp | `CMakeLists.txt` | emscripten's 64 KB default stack crashed recursion at depth ~150; JS-emulated exceptions cost ~10 KB of V8 stack per module level (recursion died at ~100) — now ~2600 function / ~600 module levels in V8's default stack |
-| builds without CGAL and Manifold (the slim build) | `src/geometry/GeometryEvaluator.cc`, `src/geometry/Polygon2d.cc` | upstream's no-backend configuration had bit-rotted |
+| `assign()`, `child()` and `polyhedron(triangles=)` kept, with their DEPRECATED messages — upstream removed them in 2026 (1a03c4fe6, f51ee40b9) | `src/core/control.cc`, `src/core/Builtins.cc`, `src/core/primitives.cc` | without them the subtree silently vanishes ("Ignoring unknown module") or the polyhedron loses its faces: ~4% of a Thingiverse sample; OpenSCAD 2021.01 runs them |
+| builds without CGAL and Manifold (the slim build) | `src/geometry/GeometryEvaluator.cc`, `src/geometry/Polygon2d.cc` | upstream's no-backend configuration had bit-rotted (and did again by 2026.10) |
 
 ## Builds
 
-- **native** (`build-native/`): Release, `EXPERIMENTAL`, `HEADLESS`/`NULLGL`, CGAL 6.0.1 from `/home/openscad-deps`. Used as a
+- **native** (`build-native/`): Release, `EXPERIMENTAL`, `HEADLESS`/`NULLGL`, CGAL 6.0.1 from `/home/openscad-deps`,
+  `-DUSE_MIMALLOC=OFF -DENABLE_CAIRO=OFF -DUSE_QT6=OFF -DCMAKE_REQUIRE_FIND_PACKAGE_Lib3MF=OFF` (upstream requires lib3mf
+  by default since 2026); needs the OpenSSL headers (`libssl-dev`, upstream's API client). Used as a
   fast oracle (`OPENSCAD_BIN=/home/openscad/build-native/openscad` for the platform's corpus scripts) and to try
   exporter changes: `openscad in.scad -o out.fgjson [-O fgjson/csg=true] [-O fgjson/mesh=true]`.
-- **slim wasm** (`build-wasm-slim/`, 4.9 MB): no CGAL / Manifold — evaluate + export. The platform's default.
-- **full wasm** (`build-wasm-full/`, 8.1 MB): CGAL + Manifold — renders. The browser's build (the /scad preview is
+- **slim wasm** (`build-wasm-slim/`, 5.0 MB, 1.9 MB gzipped): no CGAL / Manifold — evaluate + export. The platform's default.
+- **full wasm** (`build-wasm-full/`, 8.5 MB, 2.9 MB gzipped): CGAL + Manifold — renders. The browser's build (the /scad preview is
   OpenSCAD's own render, `-O fgjson/preview=true`), and the corpus oracle's default renderer.
 
 `forgent3d/sync_dist.sh [PLATFORM_ROOT]` configures (first run) and builds both wasm variants, then copies them, COPYING,
@@ -53,7 +56,8 @@ in its sysroot), unpacked without a Docker daemon:
    gmpxx are JS-exception builds: `forgent3d/deps/build-boost.sh` (boost 1.87: atomic, filesystem,
    program_options, regex, system), `forgent3d/deps/build-ft-gmp.sh` (freetype 2.13.3, gmp 6.3.0), then
    `forgent3d/deps/install-into-sysroot.sh` (backs the originals up to `/opt/fg-deps/sysroot-js-eh-backup`).
-   lib3mf is left out of the build (`CMAKE_DISABLE_FIND_PACKAGE_Lib3MF`): the platform never imports or exports 3MF.
+   lib3mf is left out of the build (`CMAKE_DISABLE_FIND_PACKAGE_Lib3MF`, plus `CMAKE_REQUIRE_FIND_PACKAGE_Lib3MF=OFF`
+   since upstream requires it by default): the platform never imports or exports 3MF.
 4. `forgent3d/sync_dist.sh`.
 
 ## Rebasing on a newer upstream
@@ -62,3 +66,21 @@ Upstream moves; the patches above are small and local. After a rebase: rebuild n
 `openscad x.scad -o x.fgjson` on a few files, rebuild the wasm (`sync_dist.sh`), then in the platform repo
 `pnpm test:scad`, `pnpm test:scad-diff` and `pnpm test:scad-thingiverse`. If the image's Emscripten changes, the
 dependencies in step 3 must be rebuilt with it.
+
+How the 2026-10-20 rebase (dc1998e4f → 7bbf60383, 685 upstream commits) was done, and what to repeat next time:
+
+- Rebase on a branch (`forgent3d-rebase-1020`) in a separate worktree with its own build dirs: `/home/openscad`'s
+  `build-native/openscad` is the platform's oracle and `forgent3d` is what production's BUILD.txt links — neither
+  moves until the platform has been checked against the new build.
+- The exporter (`export_fgjson.cc`) mirrors every node's `.csg` printing by hand, so read upstream's `toString()`
+  changes: this time each node's `fn/fa/fs` became a `CurveDiscretizer` (which also carries the experimental `$fe`),
+  `sphere()` gained `style`, `TextNode::get_params()` went away. `-O fgjson/…` diffs against the previous build on
+  the platform's fixtures, BOSL2 examples and unpacked Thingiverse projects then sort upstream's semantic changes from
+  regressions; Customizer `params` gained `step`.
+- Upstream's own tests in the native build: `echo_*` and `astdump_*` pass; `dump_*` differ by design wherever a number
+  has more than 6 significant digits (the full-precision `.csg`); `render-*` need an OpenGL build for their PNG step.
+- Upstream behaviour the platform sees through this fork (2026.10, not patches): `textmetrics()`/`fontmetrics()` no
+  longer experimental; `text(em=)`; `sphere(style="octa")`; vector swizzle (`v.zyx`) now behind
+  `--enable=vector-swizzle` (undef without it); `object()` still behind `--enable=object-function`; a missing include
+  says "Can't find include file" (was "Can't open"); polygon/polyhedron/linear_extrude input errors are WARNINGs;
+  3D `hull()` is Manifold's (its result carries the scheme's face colour); Manifold 3.5.3 triangulates differently.
